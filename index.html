@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Office Fuzail - Work Portal</title>
+  <style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f4f6f9; margin: 0; padding: 20px; }
+    .container { max-width: 900px; margin: auto; background: #fff; padding: 25px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+    h2 { color: #1a73e8; margin-top: 0; border-bottom: 2px solid #e8f0fe; padding-bottom: 10px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 15px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; color: #444; }
+    input, select, textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-size: 14px; }
+    button { background: #1a73e8; color: white; border: none; padding: 12px 24px; border-radius: 6px; font-size: 15px; font-weight: 600; cursor: pointer; }
+    button:hover { background: #1557b0; }
+    .del-btn { background: #dc3545; padding: 5px 10px; font-size: 12px; }
+    .del-btn:hover { background: #b02a37; }
+    table { width: 100%; border-collapse: collapse; margin-top: 25px; font-size: 14px; }
+    th, td { border: 1px solid #e0e0e0; padding: 10px; text-align: left; }
+    th { background: #f1f3f4; color: #333; }
+    #statusMsg { margin-top: 10px; font-weight: 600; color: green; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h2>Office Fuzail - Data Entry Form</h2>
+  
+  <form id="officeForm">
+    <div class="form-grid">
+      <div>
+        <label>Date (Tarikh)</label>
+        <input type="date" id="entryDate" required>
+      </div>
+      <div>
+        <label>Staff / User Name</label>
+        <input type="text" id="staffName" placeholder="Apna naam likhein" required>
+      </div>
+      <div>
+        <label>Client / Party Name</label>
+        <input type="text" id="clientName" placeholder="Client ka naam" required>
+      </div>
+      <div>
+        <label>Mobile Number</label>
+        <input type="tel" id="mobile" placeholder="10 digit number">
+      </div>
+      <div>
+        <label>Work Status</label>
+        <select id="workStatus">
+          <option value="Pending">Pending</option>
+          <option value="In Progress">In Progress</option>
+          <option value="Completed">Completed</option>
+        </select>
+      </div>
+    </div>
+    <div style="margin-bottom: 15px;">
+      <label>Work Details / Remarks</label>
+      <textarea id="remarks" rows="2" placeholder="Kaam ki poori detail likhein..." required></textarea>
+    </div>
+    <button type="submit">Data Save Karein</button>
+    <div id="statusMsg"></div>
+  </form>
+
+  <h2 style="margin-top: 35px;">Saved Records (Live Data)</h2>
+  <div style="overflow-x:auto;">
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Staff</th>
+          <th>Client</th>
+          <th>Mobile</th>
+          <th>Details</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="dataTable">
+        <tr><td colspan="7">Data load ho raha hai...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, deleteDoc, doc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyDsWsGQTyyB5hp7e1anP1BGj9Rz5Rjjh74",
+    authDomain: "office-fuzail.firebaseapp.com",
+    projectId: "office-fuzail",
+    storageBucket: "office-fuzail.firebasestorage.app",
+    messagingSenderId: "477012668644",
+    appId: "1:477012668644:web:c8597d74b328eb8593bcf1"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const entriesRef = collection(db, "office_entries");
+
+  // Save Data
+  document.getElementById("officeForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById("statusMsg");
+    msg.innerText = "Save ho raha hai...";
+    try {
+      await addDoc(entriesRef, {
+        date: document.getElementById("entryDate").value,
+        staff: document.getElementById("staffName").value,
+        client: document.getElementById("clientName").value,
+        mobile: document.getElementById("mobile").value,
+        status: document.getElementById("workStatus").value,
+        remarks: document.getElementById("remarks").value,
+        createdAt: serverTimestamp()
+      });
+      document.getElementById("officeForm").reset();
+      msg.innerText = "Data successfully save ho gaya!";
+      setTimeout(() => msg.innerText = "", 3000);
+    } catch (err) {
+      msg.style.color = "red";
+      msg.innerText = "Error: " + err.message;
+    }
+  });
+
+  // Load Data Live
+  const q = query(entriesRef, orderBy("createdAt", "desc"));
+  onSnapshot(q, (snapshot) => {
+    const tbody = document.getElementById("dataTable");
+    tbody.innerHTML = "";
+    if (snapshot.empty) {
+      tbody.innerHTML = "<tr><td colspan='7'>Abhi koi entry nahi hai.</td></tr>";
+      return;
+    }
+    snapshot.forEach((docSnap) => {
+      const d = docSnap.data();
+      const row = `<tr>
+        <td>${d.date || ""}</td>
+        <td>${d.staff || ""}</td>
+        <td>${d.client || ""}</td>
+        <td>${d.mobile || ""}</td>
+        <td>${d.remarks || ""}</td>
+        <td><b>${d.status || ""}</b></td>
+        <td><button class="del-btn" onclick="deleteEntry('${docSnap.id}')">Delete</button></td>
+      </tr>`;
+      tbody.innerHTML += row;
+    });
+  });
+
+  window.deleteEntry = async (id) => {
+    if(confirm("Kya aap is entry ko delete karna chahte hain?")) {
+      await deleteDoc(doc(db, "office_entries", id));
+    }
+  };
+</script>
+
+</body>
+</html>
